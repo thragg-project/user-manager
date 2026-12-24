@@ -1,0 +1,45 @@
+openapi: 3.0.3
+info:
+  title: Thragg User Manager · Gateway API
+  version: 1.0.0
+  description: Only the authenticated identity gateway may call this API. Strip all client identity headers before forwarding.
+servers:
+  - url: /internal/v1
+paths:
+  /principals/resolve:
+    post:
+      operationId: resolvePrincipal
+      description: Resolve the current identity or provision it. Optional trusted profile attributes initialize a human once. Disabled principals are denied.
+      parameters:
+        - {in: header, name: X-Identity-Source, required: true, schema: {type: string}}
+        - {in: header, name: X-External-Subject, required: true, schema: {type: string}}
+        - {in: header, name: X-Principal-Kind, required: true, schema: {type: string, enum: [human, machine]}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Attributes'
+      responses:
+        '200':
+          description: Resolved human or machine
+          content:
+            application/json:
+              schema:
+                $ref: 'openapi.yml#/components/schemas/Principal'
+        default:
+          description: Deny access
+          content:
+            application/json:
+              schema:
+                $ref: 'openapi.yml#/components/schemas/Error'
+components:
+  schemas:
+    Attributes:
+      type: object
+      additionalProperties: false
+      properties:
+        name: {type: string, maxLength: 160}
+        picture: {type: string, maxLength: 2048}
+        email: {type: string, maxLength: 254}
+        email_verified: {type: boolean}

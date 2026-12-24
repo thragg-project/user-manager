@@ -1,0 +1,290 @@
+openapi: 3.0.3
+info:
+  title: Thragg User Manager · Public API
+  version: 1.0.0
+  description: Trusted gateway only. Caller identity comes from X-Identity-Source, X-External-Subject and X-Principal-Kind. No browser-supplied identity headers.
+servers:
+  - url: /api/v1
+paths:
+  /users/me:
+    get:
+      operationId: getMe
+      tags: [Users]
+      summary: Current principal and private profile
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        default:
+          description: Failed request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /users/me/preferences:
+    patch:
+      operationId: updatePreferences
+      tags: [Users]
+      summary: Update UI preferences for the current human
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreferencesPatch'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Preferences'
+        default:
+          description: Failed request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /organizations/{organizationId}/users/search:
+    post:
+      operationId: searchUsers
+      tags: [Users]
+      summary: Exact verified email within the selected organization
+      x-permission: organization.users.search
+      parameters:
+        - name: organizationId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailSearch'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Card'
+        default:
+          description: Failed request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /organizations/{organizationId}/users/batch:
+    post:
+      operationId: getUserCards
+      tags: [Users]
+      summary: Read user cards for active organization members
+      x-permission: organization.users.read
+      parameters:
+        - name: organizationId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CardRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Card'
+        default:
+          description: Failed request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /principals:
+    post:
+      operationId: registerPrincipal
+      tags:
+        - Principals
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Identity'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Principal'
+        default:
+          description: Request failed. Callers must deny access on any error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /principals/{principalId}:
+    patch:
+      operationId: setPrincipal
+      tags:
+        - Principals
+      parameters:
+        - name: principalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusChange'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Principal'
+        default:
+          description: Request failed. Callers must deny access on any error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  schemas:
+    Identity:
+      type: object
+      additionalProperties: false
+      required:
+        - identity_source
+        - external_subject
+        - kind
+      properties:
+        identity_source:
+          type: string
+          minLength: 1
+          maxLength: 128
+        external_subject:
+          type: string
+          minLength: 1
+          maxLength: 512
+        kind:
+          type: string
+          enum:
+            - human
+            - machine
+    Principal:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - identity_source
+        - external_subject
+        - kind
+        - enabled
+      properties:
+        id:
+          type: string
+          format: uuid
+        identity_source:
+          type: string
+          minLength: 1
+          maxLength: 128
+        external_subject:
+          type: string
+          minLength: 1
+          maxLength: 512
+        kind:
+          type: string
+          enum:
+            - human
+            - machine
+        enabled:
+          type: boolean
+    StatusChange:
+      type: object
+      additionalProperties: false
+      required:
+        - enabled
+      properties:
+        enabled:
+          type: boolean
+
+    Me:
+      type: object
+      required: [principal_id, kind, platform_admin]
+      properties:
+        principal_id: {type: string, format: uuid}
+        kind: {type: string, enum: [human, machine]}
+        platform_admin: {type: boolean}
+        profile:
+          $ref: '#/components/schemas/Profile'
+        preferences:
+          $ref: '#/components/schemas/Preferences'
+    Profile:
+      type: object
+      properties:
+        display_name: {type: string}
+        avatar_url: {type: string, format: uri}
+        verified_email: {type: string, format: email}
+    Card:
+      type: object
+      required: [principal_id]
+      properties:
+        principal_id: {type: string, format: uuid}
+        display_name: {type: string}
+        avatar_url: {type: string, format: uri}
+    Preferences:
+      type: object
+      required: [locale, timezone, theme]
+      properties:
+        locale: {type: string, enum: [auto, ru, en]}
+        timezone: {type: string, description: IANA time zone or auto}
+        theme: {type: string, enum: [system, light, dark]}
+    PreferencesPatch:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        locale: {type: string, enum: [auto, ru, en]}
+        timezone: {type: string, minLength: 1, maxLength: 128}
+        theme: {type: string, enum: [system, light, dark]}
+    EmailSearch:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email: {type: string, format: email, maxLength: 254}
+    CardRequest:
+      type: object
+      additionalProperties: false
+      required: [principal_ids]
+      properties:
+        principal_ids:
+          type: array
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+          items: {type: string, format: uuid}
+    Error:
+      type: object
+      required: [message]
+      properties:
+        message: {type: string}

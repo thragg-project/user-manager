@@ -1,0 +1,104 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: user-manager
+  namespace: user-manager-system
+  labels:
+    app.kubernetes.io/name: user-manager-system
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: user-manager-system
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: user-manager-system
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: user-manager
+          image: user-manager-image
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            runAsNonRoot: true
+          envFrom:
+            - configMapRef:
+                name: user-manager-config
+          env:
+            - name: ACCESS_MANAGER_URL
+              value: http://access-manager.access-manager-system.svc.cluster.local:8001
+            - name: LOGGER_LEVEL
+              value: info
+            - name: SERVER_HOST
+              value: 0.0.0.0
+            - name: SERVER_API_PORT
+              value: "8000"
+            - name: SERVER_INTERNAL_PORT
+              value: "8001"
+            - name: SERVER_HEALTHCHECK_PORT
+              value: "8081"
+            - name: POSTGRES_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: user-manager-postgres
+                  key: host
+            - name: POSTGRES_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: user-manager-postgres
+                  key: port
+            - name: POSTGRES_DATABASE
+              valueFrom:
+                secretKeyRef:
+                  name: user-manager-postgres
+                  key: database
+            - name: POSTGRES_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: user-manager-postgres
+                  key: username
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: user-manager-postgres
+                  key: password
+          ports:
+            - name: api
+              containerPort: 8000
+              protocol: TCP
+            - name: internal
+              containerPort: 8001
+              protocol: TCP
+            - name: healthcheck
+              containerPort: 8081
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: healthcheck
+            periodSeconds: 10
+            failureThreshold: 3
+            timeoutSeconds: 2
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: healthcheck
+            periodSeconds: 10
+            initialDelaySeconds: 5
+            failureThreshold: 3
+            timeoutSeconds: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi

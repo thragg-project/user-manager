@@ -1,0 +1,46 @@
+asyncapi: 3.0.0
+info:
+  title: User Manager events
+  version: 1.0.0
+channels:
+  principal:
+    address: user-manager.principal
+    messages:
+      created:
+        $ref: '#/components/messages/PrincipalCreated'
+operations:
+  publishPrincipalCreated:
+    action: send
+    channel:
+      $ref: '#/channels/principal'
+components:
+  messages:
+    PrincipalCreated:
+      name: principal.created
+      summary: Human principal created with a local profile. No identity attributes are published.
+      headers:
+        type: object
+        required: [id, type, headers]
+        properties:
+          id:
+            type: string
+            format: uuid
+          type:
+            type: string
+            const: created
+          headers:
+            type: string
+      payload:
+        type: string
+        contentMediaType: application/json
+        description: JSON string encoded by GoBoX v0.0.1. Kafka key is the principal UUID.
+        x-decoded-payload:
+          $ref: '#/components/schemas/PrincipalCreated'
+  schemas:
+    PrincipalCreated:
+      type: object
+      required: [principal_id]
+      properties:
+        principal_id:
+          type: string
+          format: uuid
