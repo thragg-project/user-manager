@@ -60,4 +60,4 @@ TEST_DATABASE_URL='postgres://postgres:postgres@127.0.0.1:5432/user_manager?sslm
 make build
 ```
 
-Тесты создают одноразовые схемы в тестовой базе. Без `TEST_DATABASE_URL` интеграционные тесты пропускаются.
+В CI и при `make test` запускаются только модульные тесты. Локальная команда `make integration` включает тег `integration` и требует `TEST_DATABASE_URL`. Интеграционные тесты создают одноразовые схемы в тестовой базе.

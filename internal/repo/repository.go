@@ -102,15 +102,17 @@ func (r Repository) Profile(
 	id uuid.UUID,
 ) (core.Profile, core.Preferences, error) {
 	row, err := r.q(ctx).Profile(ctx, id)
-	return core.Profile{
+	profile := core.Profile{
 		DisplayName:   row.DisplayName,
 		AvatarURL:     row.AvatarUrl,
 		VerifiedEmail: row.VerifiedEmail,
-	}, core.Preferences{
+	}
+	prefs := core.Preferences{
 		Theme:    row.Theme,
 		Locale:   row.Locale,
 		Timezone: row.Timezone,
-	}, err
+	}
+	return profile, prefs, err
 }
 
 func optional(s *string) pgtype.Text {
